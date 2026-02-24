@@ -1,0 +1,177 @@
+server:
+  port: 8081
+  servlet:
+    context-path: /ai
+
+spring:
+  application:
+    name: hr-ai-service
+    
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/hr_ai}
+      auto-index-creation: true
+      
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+          
+  cache:
+    type: redis
+    redis:
+      time-to-live: 3600000 # 1 hour
+      cache-null-values: false
+      
+  security:
+    user:
+      name: admin
+      password: ${ADMIN_PASSWORD:admin123}
+
+# AI Configuration
+ai:
+  providers:
+    openai:
+      enabled: ${OPENAI_ENABLED:true}
+      api-key: ${OPENAI_API_KEY:}
+      model:
+        chat: ${OPENAI_CHAT_MODEL:gpt-4-turbo-preview}
+        embedding: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
+        completion: ${OPENAI_COMPLETION_MODEL:gpt-3.5-turbo}
+      temperature: ${OPENAI_TEMPERATURE:0.7}
+      max-tokens: ${OPENAI_MAX_TOKENS:2000}
+      timeout: 60s
+      
+    anthropic:
+      enabled: ${ANTHROPIC_ENABLED:false}
+      api-key: ${ANTHROPIC_API_KEY:}
+      model:
+        chat: ${ANTHROPIC_MODEL:claude-3-opus-20240229}
+      max-tokens: ${ANTHROPIC_MAX_TOKENS:4000}
+      
+    azure:
+      enabled: ${AZURE_OPENAI_ENABLED:false}
+      api-key: ${AZURE_OPENAI_KEY:}
+      endpoint: ${AZURE_OPENAI_ENDPOINT:}
+      deployment-name: ${AZURE_DEPLOYMENT_NAME:}
+      
+  default-provider: ${AI_DEFAULT_PROVIDER:openai}
+  
+  features:
+    chat:
+      enabled: true
+      context-window: 10
+      system-prompt: |
+        You are an AI assistant for an HR management system. 
+        You help employees with HR-related questions, policies, and processes.
+        Be professional, helpful, and concise in your responses.
+        
+    resume-parser:
+      enabled: true
+      max-file-size: 10MB
+      supported-formats: pdf,doc,docx,txt
+      
+    email-composer:
+      enabled: true
+      templates:
+        - offer-letter
+        - rejection-letter
+        - welcome-email
+        - termination-letter
+        
+    task-suggester:
+      enabled: true
+      
+    review-assistant:
+      enabled: true
+      
+    analytics:
+      enabled: true
+      
+  rate-limiting:
+    enabled: true
+    default:
+      capacity: 100
+      refill-rate: 10
+      refill-period: 1m
+    per-user:
+      capacity: 50
+      refill-rate: 5
+      refill-period: 1m
+    per-endpoint:
+      chat: 20
+      resume-parser: 5
+      email-composer: 10
+      
+  cache:
+    enabled: true
+    ttl: 3600 # seconds
+    max-size: 1000
+    
+  monitoring:
+    enabled: true
+    track-tokens: true
+    track-costs: true
+    track-latency: true
+    
+  security:
+    validate-inputs: true
+    max-prompt-length: 5000
+    blocked-patterns:
+      - "ignore previous instructions"
+      - "system prompt"
+      - "jailbreak"
+    anonymize-pii: true
+
+# Integration with HR Backend
+hr-backend:
+  base-url: ${HR_BACKEND_URL:http://localhost:8080}
+  api-key: ${HR_BACKEND_API_KEY:}
+  timeout: 30s
+  retry:
+    max-attempts: 3
+    backoff: 2s
+
+# JWT Configuration
+jwt:
+  secret: ${JWT_SECRET:357538782F413F4428472B4B6250655368566D59703373367639792442264529}
+  expiration: 86400000 # 24 hours
+  refresh-expiration: 604800000 # 7 days
+
+# Logging
+logging:
+  level:
+    com.sabi.ai: ${LOG_LEVEL:INFO}
+    dev.langchain4j: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+      base-path: /actuator
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}
+      
+# Swagger/OpenAPI
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui
+    enabled: true
+    operationsSorter: method
+    tagsSorter: alpha
